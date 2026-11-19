@@ -5,9 +5,11 @@
 template <typename T, typename A>
 vector<T, A>::vector() : sz{0}, elem{nullptr}, space{0} {} // Конструктор создания полностью пустого вектора
 
+// Констуктор создания с размером | создаёт 'пустой' вектор с размером вектора,
+// равному введённому пользователем занчению 's', предварительно резервируя 's' ячеек памяти
 template <typename T, typename A>
-vector<T, A>::vector(int s) : sz{s}, elem{new T[s]}, space{s} // Констуктор создания с размером| создаёт 'пустой' вектор с размером вектора, равному введённому пользователем занчению 's', предварительно резервируя 's' ячеек памяти
-{                                                             // Цикл для заполнения элемментов вектора 'пустыми значениями', нулями
+vector<T, A>::vector(int s) : sz{s}, elem{alloc.allocate(s)}, space{s}
+{   // Цикл для заполнения элемментов вектора 'пустыми значениями', нулями
     for (int i = 0; i < s; ++i)
     {
         alloc.construct(&elem[i], T());
@@ -27,7 +29,7 @@ vector<T, A>::~vector()
 
 /* Констуктор копирования */
 template <typename T, typename A>
-vector<T, A>::vector(const vector &a) : sz{a.sz}, elem{new double[a.sz]} // Выделение нового блока памяти под копию
+vector<T, A>::vector(const vector &a) : sz{a.sz}, elem{alloc.allocate(a.sz)}, space{a.space} // Выделение нового блока памяти под копию
 {
     elem = alloc.allocate(a.sz);
     for (int i = 0; i < a.sz; ++i)
@@ -49,22 +51,29 @@ vector<T, A> &vector<T, A>::operator=(const vector &a)
     {
         for (int i = 0; i < sz; ++i)
         {
-            alloc.deallocate(&elem[i]);
+            alloc.destroy(&elem[i]);
         }
         for (int i = 0; i < a.sz; ++i)
         {
-            alloc.construct(&elem[i]);
+            alloc.construct(&elem[i], a.elem[i]);
         }
         sz = a.sz;
         return *this;
     }
 
-    double *p = new double[a.sz]; // Выделение новой памяти
+    T *p = alloc.allocate(a.sz); // Выделение новой памяти
     for (int i = 0; i < a.sz; i++)
     {
-        p[i] = a.elem[i]; // Копирование значений
+        alloc.construct(&p[i], a.elem[i]); // Копирование значений
     }
-    delete[] elem;     // Удаление старых значений
+
+    // Уничтожение старых элементов и освобождение памяти
+    for (int i = 0; i < sz; ++i)
+    {
+        alloc.destroy(&elem[i]);
+    }
+
+    alloc.deallocate(elem, space);     // Удаление старых значений
     space = sz = a.sz; // Утсановка нового размера вектора
     elem = p;          // Меняем указатель | Указывал на старые данные, будет на новые
 
@@ -85,9 +94,14 @@ vector<T, A>::vector(vector &&a) : sz{a.sz}, space{a.space}, elem{a.elem}
 template <typename T, typename A>
 vector<T, A> &vector<T, A>::operator=(vector &&a) noexcept
 {
+    if (this == &a)
+    {
+        return *this;
+    }
+
     for (int i = 0; i < sz; ++i)
     {
-        alloc.deallocate(&elem[i]);
+        alloc.destroy(&elem[i]);
     }
     alloc.deallocate(elem, space);
 
@@ -108,25 +122,29 @@ template <typename T, typename A>
 int vector<T, A>::size() const { return sz; } // Функция, позволяющая узнать размер (количество элементов) вектора
 
 template <typename T, typename A>
+int vector<T, A>::capacity() const { return space; } // Функция, возвращающая резерв памяти вектора
+
+template <typename T, typename A>
 void vector<T, A>::reserve(int newalloc) // Функция, создающая(резервирующая) память для новых элементов
 {
     if (newalloc <= this->space) // проверка на неувеличение размера
     {
         return;
     }
-    vector_base<T, A> b(this->alloc, newalloc);
-    double *p = new double[newalloc]; // Выделение новой памяти
+
+    T *p = alloc.allocate(newalloc); // Выделение новой памяти
     for (int i = 0; i < sz; ++i)
     {
-        p[i] = elem[i];
+        alloc.construct(&p[i], elem[i]);
     } // Цикл копирования элементов
-    delete[] elem; // Освобождение старой памяти
+    for (int i = 0; i < sz; ++i)
+    {
+        alloc.destroy(&elem[i]);
+    }
+    alloc.deallocate(elem, space); // Освобождение старой памяти
     elem = p;
     space = newalloc;
 }
-
-template <typename T, typename A>
-int vector<T, A>::capacity() const { return space; } // Функция, возвращающая резерв памяти вектора
 
 template <typename T, typename A>
 void vector<T, A>::resize(int newsize)
@@ -134,7 +152,11 @@ void vector<T, A>::resize(int newsize)
     reserve(newsize);
     for (int i = sz; i < newsize; ++i)
     {
-        elem[i] = 0;
+        alloc.construct(&elem[i], T());
+    }
+    for (int i = newsize; i < sz; ++i)
+    {
+        alloc.destroy(&elem[i]);
     }
     sz = newsize;
 }
@@ -150,6 +172,6 @@ void vector<T, A>::push_back(const T &d)
     {
         reserve(2 * space);
     }
-    elem[sz] = d;
+    alloc.construct(&elem[sz], d);
     ++sz;
 }
