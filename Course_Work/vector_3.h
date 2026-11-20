@@ -1,6 +1,6 @@
+#pragma once
 #include <algorithm>
 #include <memory>
-
 
 template <typename T, typename A = std::allocator<T>>
 class vector // Создание класса с  названием 'vector'
@@ -18,7 +18,7 @@ public:
     vector(const vector &);            // Конструктор копирования
     vector(vector &&a);                // Конструктор перемещения
     vector &operator=(const vector &); // Оператор присваивания копированием
-    vector &operator=(vector &&);      // Оператор присваивания перемещением
+    vector &operator=(vector &&a) noexcept;      // Оператор присваивания перемещением
 
     T &operator[](int n) { return elem[n]; }             // Оператор для неконстантных векторов
     const T &operator[](int n) const { return elem[n]; } // Оператор для константных векторов

@@ -1,4 +1,3 @@
-#pragma once
 #include "vector_3.h"
 
 /* Констукторы создания */
@@ -29,12 +28,11 @@ vector<T, A>::~vector()
 
 /* Констуктор копирования */
 template <typename T, typename A>
-vector<T, A>::vector(const vector &a) : sz{a.sz}, elem{alloc.allocate(a.sz)}, space{a.space} // Выделение нового блока памяти под копию
+vector<T, A>::vector(const vector &a) : sz{a.sz}, elem{alloc.allocate(a.sz)}, space{a.sz}
 {
-    elem = alloc.allocate(a.sz);
     for (int i = 0; i < a.sz; ++i)
     {
-        alloc.construct(&elem[i], a.elem[i])
+        alloc.construct(&elem[i], a.elem[i]);
     } // Поэлементное копирование значений в новый вектор
 }
 
@@ -83,7 +81,7 @@ vector<T, A> &vector<T, A>::operator=(const vector &a)
 
 /* Конструктор перемещения */
 template <typename T, typename A>
-vector<T, A>::vector(vector &&a) : sz{a.sz}, space{a.space}, elem{a.elem}
+vector<T, A>::vector(vector &&a) : sz{a.sz}, elem{a.elem}, space{a.space}
 {
     a.sz = 0;
     a.space = 0;
@@ -164,14 +162,17 @@ void vector<T, A>::resize(int newsize)
 template <typename T, typename A>
 void vector<T, A>::push_back(const T &d)
 {
-    if (space == 0)
+    // Если запас места отсутствует, то добавить 8 ячеек
+    if (space == 0) 
     {
         reserve(8);
     }
+    // Иначе если размер равен запасу, то увеличить запас вдвое 
     else if (sz == space)
     {
         reserve(2 * space);
     }
-    alloc.construct(&elem[sz], d);
-    ++sz;
+
+    alloc.construct(&elem[sz], d); // Резервирование памяти
+    ++sz; // Увеличение размера
 }
